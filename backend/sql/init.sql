@@ -170,6 +170,39 @@ CREATE TABLE IF NOT EXISTS sale_items (
   FOREIGN KEY (product_id) REFERENCES products(id)
 );
 
+CREATE TABLE IF NOT EXISTS member_wallets (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  customer_id INT NOT NULL UNIQUE,
+  balance DECIMAL(12,2) DEFAULT 0,
+  is_frozen TINYINT(1) DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (customer_id) REFERENCES customers(id)
+);
+
+CREATE TABLE IF NOT EXISTS wallet_transactions (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  wallet_id INT NOT NULL,
+  customer_id INT NOT NULL,
+  type VARCHAR(20) NOT NULL,
+  amount DECIMAL(12,2) NOT NULL,
+  direction VARCHAR(10) NOT NULL,
+  balance_after DECIMAL(12,2) NOT NULL,
+  related_order_id INT,
+  related_transaction_id INT,
+  operator_id INT,
+  remark TEXT,
+  is_reversed TINYINT(1) DEFAULT 0,
+  reversed_by_id INT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (wallet_id) REFERENCES member_wallets(id),
+  FOREIGN KEY (customer_id) REFERENCES customers(id),
+  FOREIGN KEY (related_order_id) REFERENCES sale_orders(id),
+  FOREIGN KEY (related_transaction_id) REFERENCES wallet_transactions(id),
+  FOREIGN KEY (operator_id) REFERENCES users(id),
+  FOREIGN KEY (reversed_by_id) REFERENCES wallet_transactions(id)
+);
+
 -- seed
 INSERT INTO users (username, password_hash, real_name, role) VALUES
 ('admin', '$2b$12$K0ByB.6YI2/OYrB4fQOYLe6QdRg6XnYlYqYqYqYqYqYqYqYqYqYqY', '管理员', 'admin'),

@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.database import engine, Base
-from app.routers import auth, users, customers, pets, health_records, kennels, boardings, daily_cares, staff, training_courses, training_orders, training_sessions, products, sale_orders, dashboard
+from app.routers import auth, users, customers, pets, health_records, kennels, boardings, daily_cares, staff, training_courses, training_orders, training_sessions, products, sale_orders, dashboard, wallets
 
 Base.metadata.create_all(bind=engine)
 
@@ -29,6 +29,7 @@ app.include_router(training_orders.router, prefix="/api/training-orders", tags=[
 app.include_router(training_sessions.router, prefix="/api/training-sessions", tags=["训练课时"])
 app.include_router(products.router, prefix="/api/products", tags=["商品"])
 app.include_router(sale_orders.router, prefix="/api/sale-orders", tags=["销售订单"])
+app.include_router(wallets.router, prefix="/api/wallets", tags=["会员钱包"])
 app.include_router(dashboard.router, prefix="/api/dashboard", tags=["看板"])
 
 @app.get("/")

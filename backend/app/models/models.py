@@ -24,6 +24,7 @@ class Customer(Base):
     remark = Column(Text)
     created_at = Column(DateTime, default=datetime.now)
     pets = relationship('Pet', back_populates='owner', cascade='all, delete-orphan')
+    wallet = relationship('MemberWallet', back_populates='customer', uselist=False, cascade='all, delete-orphan')
 
 class Pet(Base):
     __tablename__ = 'pets'
@@ -182,3 +183,34 @@ class SaleItem(Base):
     unit_price = Column(Numeric(10, 2), default=0)
     product = relationship('Product', back_populates='items')
     order = relationship('SaleOrder', back_populates='items')
+
+class MemberWallet(Base):
+    __tablename__ = 'member_wallets'
+    id = Column(Integer, primary_key=True, index=True)
+    customer_id = Column(Integer, ForeignKey('customers.id'), unique=True, nullable=False)
+    balance = Column(Numeric(12, 2), default=0)
+    is_frozen = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    customer = relationship('Customer', back_populates='wallet')
+    transactions = relationship('WalletTransaction', back_populates='wallet', cascade='all, delete-orphan')
+
+class WalletTransaction(Base):
+    __tablename__ = 'wallet_transactions'
+    id = Column(Integer, primary_key=True, index=True)
+    wallet_id = Column(Integer, ForeignKey('member_wallets.id'), nullable=False)
+    customer_id = Column(Integer, ForeignKey('customers.id'), nullable=False)
+    type = Column(String(20), nullable=False)
+    amount = Column(Numeric(12, 2), nullable=False)
+    direction = Column(String(10), nullable=False)
+    balance_after = Column(Numeric(12, 2), nullable=False)
+    related_order_id = Column(Integer, ForeignKey('sale_orders.id'))
+    related_transaction_id = Column(Integer, ForeignKey('wallet_transactions.id'))
+    operator_id = Column(Integer, ForeignKey('users.id'))
+    remark = Column(Text)
+    is_reversed = Column(Boolean, default=False)
+    reversed_by_id = Column(Integer, ForeignKey('wallet_transactions.id'))
+    created_at = Column(DateTime, default=datetime.now)
+    wallet = relationship('MemberWallet', back_populates='transactions')
+    related_transaction = relationship('WalletTransaction', remote_side=[id], foreign_keys=[related_transaction_id])
+    reversed_by = relationship('WalletTransaction', remote_side=[id], foreign_keys=[reversed_by_id])

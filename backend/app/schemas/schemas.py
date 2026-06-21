@@ -311,3 +311,54 @@ class DashboardOut(BaseModel):
     recent_boardings: List[BoardingOut]
     upcoming_sessions: List[TrainingSessionOut]
     low_stock_products: List[ProductOut]
+
+class MemberWalletOut(BaseModel):
+    id: int
+    customer_id: int
+    balance: Decimal
+    is_frozen: bool
+    created_at: datetime
+    updated_at: datetime
+    customer: Optional[CustomerOut] = None
+    class Config:
+        from_attributes = True
+
+class WalletTransactionOut(BaseModel):
+    id: int
+    wallet_id: int
+    customer_id: int
+    type: str
+    amount: Decimal
+    direction: str
+    balance_after: Decimal
+    related_order_id: Optional[int] = None
+    related_transaction_id: Optional[int] = None
+    operator_id: Optional[int] = None
+    remark: Optional[str] = None
+    is_reversed: bool
+    reversed_by_id: Optional[int] = None
+    created_at: datetime
+    customer: Optional[CustomerOut] = None
+    class Config:
+        from_attributes = True
+
+class WalletCreate(BaseModel):
+    customer_id: int
+    initial_balance: Decimal = Decimal("0")
+
+class WalletRecharge(BaseModel):
+    amount: Decimal
+    remark: Optional[str] = None
+
+class WalletDeduct(BaseModel):
+    order_id: int
+    amount: Optional[Decimal] = None
+    remark: Optional[str] = None
+
+class WalletFreeze(BaseModel):
+    is_frozen: bool
+    remark: Optional[str] = None
+
+class WalletReverse(BaseModel):
+    transaction_id: int
+    remark: Optional[str] = None

@@ -21,6 +21,7 @@ const routes = [
       { path: 'training-sessions', component: () => import('../views/TrainingSessions.vue') },
       { path: 'products', component: () => import('../views/Products.vue') },
       { path: 'sale-orders', component: () => import('../views/SaleOrders.vue') },
+      { path: 'wallets', component: () => import('../views/Wallets.vue') },
       { path: 'users', component: () => import('../views/Users.vue') },
     ]
   }
