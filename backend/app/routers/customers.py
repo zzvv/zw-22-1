@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.core.database import get_db
-from app.models.models import Customer
+from app.models.models import Customer, WalletTransaction, MemberWallet
 from app.schemas.schemas import CustomerOut, CustomerCreate
 from app.routers.auth import get_current_user
 
@@ -30,5 +30,11 @@ def update_customer(cid: int, data: CustomerCreate, db: Session = Depends(get_db
 def delete_customer(cid: int, db: Session = Depends(get_db), current_user=Depends(get_current_user)):
     c = db.query(Customer).filter(Customer.id == cid).first()
     if not c: raise HTTPException(status_code=404, detail="客户不存在")
+    tx_count = db.query(WalletTransaction).filter(WalletTransaction.customer_id == cid).count()
+    if tx_count > 0:
+        raise HTTPException(status_code=400, detail=f"该客户存在{tx_count}条钱包流水记录，不可删除。如需调整请使用流水冲正功能。")
+    wallet = db.query(MemberWallet).filter(MemberWallet.customer_id == cid).first()
+    if wallet:
+        db.delete(wallet)
     db.delete(c); db.commit()
     return {"message": "客户已删除"}

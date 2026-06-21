@@ -133,13 +133,14 @@ def deduct_wallet(
         raise HTTPException(status_code=400, detail="该客户无钱包账户，请先开立")
     if wallet.is_frozen:
         raise HTTPException(status_code=400, detail="钱包已冻结，无法扣款")
-    deduct_amount = data.amount if data.amount is not None else order.total_amount
+    remaining = order.total_amount - order.paid_amount
+    if remaining <= 0:
+        raise HTTPException(status_code=400, detail="该订单已全额支付，无需扣款")
+    deduct_amount = data.amount if data.amount is not None else remaining
     if deduct_amount <= 0:
         raise HTTPException(status_code=400, detail="扣款金额必须大于0")
-    if deduct_amount != order.total_amount:
-        remaining = order.total_amount - order.paid_amount
-        if deduct_amount > remaining:
-            raise HTTPException(status_code=400, detail=f"扣款金额超过订单未付金额({remaining})")
+    if deduct_amount > remaining:
+        raise HTTPException(status_code=400, detail=f"扣款金额超过订单未付金额({remaining})")
     if deduct_amount > wallet.balance:
         raise HTTPException(status_code=400, detail=f"钱包余额不足，当前余额：{wallet.balance}")
     existing_deduct = db.query(WalletTransaction).filter(

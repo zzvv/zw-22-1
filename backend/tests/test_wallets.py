@@ -482,3 +482,125 @@ class TestWalletTransactions:
         }, headers=auth_headers)
         assert res.status_code == 400
         assert "无钱包账户" in res.json()["detail"]
+
+class TestDeductRemainingFix:
+    def test_deduct_defaults_to_remaining_not_total(self, auth_headers, test_customer, test_order, db_session):
+        db_session.query(SaleOrder).filter(SaleOrder.id == test_order.id).update(
+            {"paid_amount": Decimal("100.00")}
+        )
+        db_session.commit()
+        client.post("/api/wallets", json={
+            "customer_id": test_customer.id,
+            "initial_balance": "1000.00"
+        }, headers=auth_headers)
+        res = client.post("/api/wallets/deduct", json={
+            "order_id": test_order.id,
+        }, headers=auth_headers)
+        assert res.status_code == 200
+        tx = res.json()
+        assert float(tx["amount"]) == 150.0
+        assert float(tx["balance_after"]) == 850.0
+        order_after = db_session.query(SaleOrder).filter(SaleOrder.id == test_order.id).first()
+        assert float(order_after.paid_amount) == 250.0
+        assert order_after.status == "paid"
+
+    def test_deduct_full_paid_order_rejected(self, auth_headers, test_customer, test_order, db_session):
+        db_session.query(SaleOrder).filter(SaleOrder.id == test_order.id).update(
+            {"paid_amount": Decimal("250.00"), "status": "paid"}
+        )
+        db_session.commit()
+        client.post("/api/wallets", json={
+            "customer_id": test_customer.id,
+            "initial_balance": "1000.00"
+        }, headers=auth_headers)
+        res = client.post("/api/wallets/deduct", json={
+            "order_id": test_order.id,
+        }, headers=auth_headers)
+        assert res.status_code == 400
+        assert "已全额支付" in res.json()["detail"]
+
+    def test_deduct_exceeds_remaining_even_if_specified_as_total(self, auth_headers, test_customer, test_order, db_session):
+        db_session.query(SaleOrder).filter(SaleOrder.id == test_order.id).update(
+            {"paid_amount": Decimal("100.00")}
+        )
+        db_session.commit()
+        client.post("/api/wallets", json={
+            "customer_id": test_customer.id,
+            "initial_balance": "1000.00"
+        }, headers=auth_headers)
+        res = client.post("/api/wallets/deduct", json={
+            "order_id": test_order.id,
+            "amount": "250.00",
+        }, headers=auth_headers)
+        assert res.status_code == 400
+        assert "超过订单未付金额" in res.json()["detail"]
+
+class TestCustomerDeleteProtection:
+    def test_delete_customer_without_transactions_ok(self, auth_headers, db_session):
+        c = Customer(name="待删除客户", phone="13900009999")
+        db_session.add(c)
+        db_session.commit()
+        db_session.refresh(c)
+        res = client.delete(f"/api/customers/{c.id}", headers=auth_headers)
+        assert res.status_code == 200
+        assert res.json()["message"] == "客户已删除"
+        check = db_session.query(Customer).filter(Customer.id == c.id).first()
+        assert check is None
+
+    def test_delete_customer_with_recharge_tx_blocked(self, auth_headers, test_customer):
+        client.post("/api/wallets", json={
+            "customer_id": test_customer.id,
+            "initial_balance": "100.00"
+        }, headers=auth_headers)
+        res = client.delete(f"/api/customers/{test_customer.id}", headers=auth_headers)
+        assert res.status_code == 400
+        assert "钱包流水记录" in res.json()["detail"]
+        assert "冲正" in res.json()["detail"]
+
+    def test_delete_customer_with_deduct_tx_blocked(self, auth_headers, test_customer, test_order):
+        client.post("/api/wallets", json={
+            "customer_id": test_customer.id,
+            "initial_balance": "1000.00"
+        }, headers=auth_headers)
+        client.post("/api/wallets/deduct", json={"order_id": test_order.id}, headers=auth_headers)
+        res = client.delete(f"/api/customers/{test_customer.id}", headers=auth_headers)
+        assert res.status_code == 400
+        assert "钱包流水记录" in res.json()["detail"]
+
+    def test_delete_customer_with_reverse_tx_blocked(self, auth_headers, test_customer):
+        client.post("/api/wallets", json={
+            "customer_id": test_customer.id,
+            "initial_balance": 0
+        }, headers=auth_headers)
+        recharge_res = client.post(f"/api/wallets/recharge/{test_customer.id}", json={
+            "amount": "100.00",
+        }, headers=auth_headers)
+        client.post("/api/wallets/reverse", json={
+            "transaction_id": recharge_res.json()["id"],
+        }, headers=auth_headers)
+        res = client.delete(f"/api/customers/{test_customer.id}", headers=auth_headers)
+        assert res.status_code == 400
+        assert "钱包流水记录" in res.json()["detail"]
+
+    def test_transactions_persist_after_customer_delete_attempt(self, auth_headers, test_customer, db_session):
+        client.post("/api/wallets", json={
+            "customer_id": test_customer.id,
+            "initial_balance": "500.00"
+        }, headers=auth_headers)
+        tx_before = db_session.query(WalletTransaction).filter(
+            WalletTransaction.customer_id == test_customer.id
+        ).count()
+        assert tx_before > 0
+        client.delete(f"/api/customers/{test_customer.id}", headers=auth_headers)
+        tx_after = db_session.query(WalletTransaction).filter(
+            WalletTransaction.customer_id == test_customer.id
+        ).count()
+        assert tx_after == tx_before
+        wallet_after = db_session.query(MemberWallet).filter(
+            MemberWallet.customer_id == test_customer.id
+        ).first()
+        assert wallet_after is not None
+        customer_after = db_session.query(Customer).filter(
+            Customer.id == test_customer.id
+        ).first()
+        assert customer_after is not None

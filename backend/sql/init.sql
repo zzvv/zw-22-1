@@ -177,7 +177,7 @@ CREATE TABLE IF NOT EXISTS member_wallets (
   is_frozen TINYINT(1) DEFAULT 0,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  FOREIGN KEY (customer_id) REFERENCES customers(id)
+  FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT
 );
 
 CREATE TABLE IF NOT EXISTS wallet_transactions (
@@ -195,12 +195,12 @@ CREATE TABLE IF NOT EXISTS wallet_transactions (
   is_reversed TINYINT(1) DEFAULT 0,
   reversed_by_id INT,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (wallet_id) REFERENCES member_wallets(id),
-  FOREIGN KEY (customer_id) REFERENCES customers(id),
-  FOREIGN KEY (related_order_id) REFERENCES sale_orders(id),
-  FOREIGN KEY (related_transaction_id) REFERENCES wallet_transactions(id),
-  FOREIGN KEY (operator_id) REFERENCES users(id),
-  FOREIGN KEY (reversed_by_id) REFERENCES wallet_transactions(id)
+  FOREIGN KEY (wallet_id) REFERENCES member_wallets(id) ON DELETE RESTRICT,
+  FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT,
+  FOREIGN KEY (related_order_id) REFERENCES sale_orders(id) ON DELETE SET NULL,
+  FOREIGN KEY (related_transaction_id) REFERENCES wallet_transactions(id) ON DELETE RESTRICT,
+  FOREIGN KEY (operator_id) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (reversed_by_id) REFERENCES wallet_transactions(id) ON DELETE RESTRICT
 );
 
 -- seed

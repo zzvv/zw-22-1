@@ -24,7 +24,7 @@ class Customer(Base):
     remark = Column(Text)
     created_at = Column(DateTime, default=datetime.now)
     pets = relationship('Pet', back_populates='owner', cascade='all, delete-orphan')
-    wallet = relationship('MemberWallet', back_populates='customer', uselist=False, cascade='all, delete-orphan')
+    wallet = relationship('MemberWallet', back_populates='customer', uselist=False)
 
 class Pet(Base):
     __tablename__ = 'pets'
@@ -193,7 +193,7 @@ class MemberWallet(Base):
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
     customer = relationship('Customer', back_populates='wallet')
-    transactions = relationship('WalletTransaction', back_populates='wallet', cascade='all, delete-orphan')
+    transactions = relationship('WalletTransaction', back_populates='wallet')
 
 class WalletTransaction(Base):
     __tablename__ = 'wallet_transactions'
